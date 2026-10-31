@@ -31,6 +31,15 @@
       flake = false;
     };
 
+
+    #mpv
+
+    mpv = {
+     url = "github:mpv-player/mpv";
+     inputs.nixpkgs.follows = "nixpkgs";
+     flake = false;
+    };
+
     # tgt: Telegram TUI (github.com/FedericoBruzzone/tgt). A flake exposing
     # packages.<system>.default, built against our pinned nixpkgs.
     tgt = {
@@ -47,6 +56,7 @@
       dotfiles,
       fetch-src,
       tgt,
+      mpv,
       ...
     }:
     let
@@ -79,6 +89,23 @@
           };
         }
       );
+
+      # xdg-desktop-portal-wlr 0.8.2 (nixos-26.05) primes only one screencast
+      # frame and stalls on wlroots <= 0.18 compositors that expose
+      # zwlr_screencopy_manager_v1 (mango), so Electron screen share
+      # (Vesktop/Discord) shows a frozen black frame. 0.8.5 drives the
+      # PipeWire graph from the screencopy backend, fixing delivery.
+      portalWlrOverlay = final: prev: {
+        xdg-desktop-portal-wlr = prev.xdg-desktop-portal-wlr.overrideAttrs (old: {
+          version = "0.8.5";
+          src = prev.fetchFromGitHub {
+            owner = "emersion";
+            repo = "xdg-desktop-portal-wlr";
+            rev = "v0.8.5";
+            hash = "sha256-4q3FdqNIh3f0rf+6JKl7NmFN8gMbPFL0U5jIwnvh1P0=";
+          };
+        });
+      };
     in
     {
       nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
@@ -95,6 +122,7 @@
           agenix.nixosModules.default
           mango.nixosModules.mango
           ./configuration.nix
+          ({ ... }: { nixpkgs.overlays = [ portalWlrOverlay ]; })
         ];
       };
 

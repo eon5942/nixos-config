@@ -237,30 +237,6 @@ let
     esac
   '';
 
-  #bluetooth
-  services.bluetoothctl.enable = true;
-  hardware.bluetooth = {
-    enable = true;
-    powerOnBoot = true;
-    settings = {
-      General = {
-        # Shows battery charge of connected devices on supported
-        # Bluetooth adapters. Defaults to 'false'.
-        Experimental = true;
-        # When enabled other devices can connect faster to us, however
-        # the tradeoff is increased power consumption. Defaults to
-        # 'false'.
-        FastConnectable = true;
-      };
-      Policy = {
-        # Enable all controllers when they are found. This includes
-        # adapters present on start as well as adapters that are plugged
-        # in later on. Defaults to 'true'.
-        AutoEnable = true;
-      };
-    };
-  };
-
   # monitor-layout: arrange enabled outputs so the external display sits at the
   # origin and the laptop (eDP-*) panel is placed edge-to-edge to its right, so
   # the outputs can never overlap. Re-run from the mango autostart and by chres
@@ -422,6 +398,8 @@ in
     ))
     swaylock
     pavucontrol
+    # Bluetooth GUI manager (GTK, pairs with the bluez backend already enabled).
+    blueman
     qbittorrent
     chres
     screenshot
@@ -600,6 +578,12 @@ in
   # new for the proprietary NVIDIA driver, which fails to compile against it.
   boot.kernelPackages = pkgs.linuxPackages;
 
+  # Force the legacy HDA driver instead of SOF for the onboard audio. The SOF
+  # path (skl_hda_dsp_generic) detects the headphone jack but never flips the
+  # speaker/headphone output switch on this HP OMEN (Realtek ALC245), so wired
+  # earbuds get no sound. Legacy snd_hda_intel handles the jack correctly.
+  boot.extraModprobeConfig = "options snd-intel-dspcfg dsp_driver=1";
+
   networking.hostName = "nixos"; # Define your hostname.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
 
@@ -638,6 +622,34 @@ in
     pulse.enable = true;
     #jack.enable = true;
     wireplumber.enable = true;
+    wireplumber.extraConfig."11-m7-mic" = {
+      "monitor.alsa.rules" = [
+        {
+          matches = [ { "device.name" = "alsa_card.usb-SmartlinkTechnology_M7-00"; } ];
+          actions.update-props = {
+            "device.profile" = "input:mono-fallback";
+          };
+        }
+        {
+          matches = [ { "node.name" = "alsa_input.usb-SmartlinkTechnology_M7-00.mono-fallback"; } ];
+          actions.update-props = {
+            "priority.session" = 2000;
+            "priority.driver" = 2000;
+          };
+        }
+        # Make the built-in headphone jack the default output. USB/Bluetooth
+        # devices (e.g. the Razer Barracuda X) default to priority ~1109 and
+        # outrank the onboard ALC245 (~1009), so WirePlumber keeps switching
+        # the default to them. Bump the onboard analog output above that.
+        {
+          matches = [ { "node.name" = "alsa_output.pci-0000_00_1f.3.analog-stereo"; } ];
+          actions.update-props = {
+            "priority.session" = 2000;
+            "priority.driver" = 2000;
+          };
+        }
+      ];
+    };
   };
 
   # VLC's HDMI audio pass-through (S/PDIF / IEC958) is broken on the NVIDIA
@@ -733,6 +745,12 @@ in
       intelBusId = "PCI:0:2:0";
       nvidiaBusId = "PCI:1:0:0";
     };
+  };
+
+  # Bluetooth: enable the BlueZ daemon and power the adapter on boot.
+  hardware.bluetooth = {
+    enable = true;
+    powerOnBoot = true;
   };
 
   # Xwayland (launched by wlroots for mango) auto-detects the NVIDIA GPU but

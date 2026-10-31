@@ -115,6 +115,22 @@
         "type": "github"
       }
     },
+    "mpv": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1792516815,
+        "narHash": "sha256-kW8fgpNZVOAdIDtjAOEnvC9diRUFO8LStKL6kOCD0TI=",
+        "owner": "mpv-player",
+        "repo": "mpv",
+        "rev": "e471496c56f0f49c133bd88b50aed62b845f1909",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mpv-player",
+        "repo": "mpv",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1791883866,
@@ -152,6 +168,7 @@
         "dotfiles": "dotfiles",
         "fetch-src": "fetch-src",
         "mango": "mango",
+        "mpv": "mpv",
         "nixpkgs": "nixpkgs",
         "tgt": "tgt"
       }
