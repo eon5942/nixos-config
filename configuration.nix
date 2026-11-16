@@ -6,6 +6,7 @@
   dotfiles,
   fetch-src,
   tgtFixed,
+  timer,
   ...
 }:
 
@@ -34,6 +35,27 @@ let
       license = pkgs.lib.licenses.isc;
       mainProgram = "fetch";
       platforms = pkgs.lib.platforms.unix;
+    };
+  };
+
+  # timer: single-file C++ CLI timer (github.com/eon5942/timer). Compiled from
+  # the `timer` flake input. Rings a siren at the end via `pw-play` (pipewire,
+  # enabled below) or `paplay`.
+  timerPackage = pkgs.stdenv.mkDerivation {
+    pname = "timer";
+    version = "unstable";
+    src = timer;
+    buildPhase = ''
+      g++ -O2 -o timer timer.cpp
+    '';
+    installPhase = ''
+      install -Dm755 timer $out/bin/timer
+    '';
+    meta = with pkgs.lib; {
+      description = "CLI timer made in C++";
+      homepage = "https://github.com/eon5942/timer";
+      mainProgram = "timer";
+      platforms = platforms.linux;
     };
   };
 
@@ -284,7 +306,7 @@ in
 
   environment.systemPackages = with pkgs; [
     ayugram-desktop
-    # tgt: Telegram TUI (github.com/FedericoBruzzone/tgt, from the tgt flake input).
+    opencode-nix.packages.x86_64-linux.default
     tgtFixed
     steamNvidia
     wineWow64Packages.full
@@ -330,12 +352,12 @@ in
     fd
     lua
     go
-    opencode
     nodejs_22
     fastfetch
     hyfetch
     btop
     fetchPackage
+    timerPackage
     foot
     wofi
     yambar
@@ -370,6 +392,8 @@ in
     krita
     gimp
     libreoffice-fresh
+    # OrcaSlicer: 3D printing slicer (Bambu Studio fork, supports Bambu printers)
+    orca-slicer
     obs-studio
     wireplumber
     wlr-randr
@@ -423,11 +447,18 @@ in
     package = pkgs.mullvad-vpn;
   };
 
+  # bootvine: live systemd dependency tree on the boot console, replacing the
+  # scrolling kernel/systemd log lines. Enabled via the flake module.
+  services.bootvine.enable = true;
+
   # Tailscale: WireGuard-based mesh VPN for a working virtual LAN (replaces the
   # Wine-wrapped Radmin VPN, whose Windows TAP driver/service can't run under
   # Wine). Enables the tailscaled daemon; authenticate once with `tailscale up`,
   # then friends join your tailnet and reach your RPCS3 server at the 100.x IP.
   services.tailscale.enable = true;
+
+  # Flatpak: sandboxed apps (Flathub) alongside the Nix store.
+  services.flatpak.enable = true;
 
   # Lets dynamically-linked binaries from outside nixpkgs (e.g. Mason-installed
   # LSP servers like lua-language-server, rust-analyzer, clangd) find the Linux
@@ -468,6 +499,15 @@ in
   # runtime, not via nixpkgs, so they aren't part of flake.lock.
   virtualisation.waydroid.enable = true;
   networking.nftables.enable = true;
+
+  # Device discovery (SSDP/mDNS, e.g. the Bambu printer seen by OrcaSlicer) is
+  # broken by the default stateful firewall: the unicast reply to a multicast
+  # M-SEARCH arrives as a brand-new UDP flow on an ephemeral port, which
+  # conntrack can't tie to the outbound request, so it's dropped. Accept UDP
+  # from the local subnet so printers/TVs/etc. can answer discovery.
+  networking.firewall.extraInputRules = ''
+    ip saddr 192.168.1.0/24 meta l4proto udp accept
+  '';
 
   # libvirt + virt-manager: GUI frontend for QEMU/KVM. libvirtd is the management
   # daemon; virt-manager connects to qemu:///system over it. The `eon` user is
@@ -814,6 +854,7 @@ in
       "1password-cli" # _1password-cli
       "mocktail" # Roblox client (local derivation)
       "davinci-resolve" # video editor (Blackmagic, free edition)
+      "bambu-studio" # Bambu Lab slicer (unfree EULA)
     ]
     # ollama-cuda pulls the CUDA toolkit (cudart, cublas, ...), all of which
     # are `nvidiaCuda`/`nvidiaCudaRedist` ("CUDA EULA"). Match by license so we

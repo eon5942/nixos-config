@@ -11,6 +11,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    opencode-nix = {
+      url = "github:GutMutCode/opencode-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # Dotfiles (separate repo, managed with the `dots` tool — not a flake).
     # Pinned so the exact dotfiles commit is locked alongside the system.
     dotfiles = {
@@ -31,22 +35,32 @@
       flake = false;
     };
 
-
-    #mpv
-
+    # mpv
     mpv = {
-     url = "github:mpv-player/mpv";
-     inputs.nixpkgs.follows = "nixpkgs";
-     flake = false;
+      url = "github:mpv-player/mpv";
+      inputs.nixpkgs.follows = "nixpkgs";
+      flake = false;
     };
 
-    # tgt: Telegram TUI (github.com/FedericoBruzzone/tgt). A flake exposing
-    # packages.<system>.default, built against our pinned nixpkgs.
+    # tgt: Telegram TUI
     tgt = {
       url = "github:FedericoBruzzone/tgt";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # bootvine: live systemd boot dependency tree on the boot console
+    bootvine = {
+      url = "git+https://codeberg.org/wvhulle/bootvine";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # timer: single-file C++ CLI timer
+    timer = {
+      url = "github:eon5942/timer";
+      flake = false;
+    };
   };
+
   outputs =
     {
       self,
@@ -57,22 +71,26 @@
       fetch-src,
       tgt,
       mpv,
-      ...
+      bootvine,
+      timer,
+      opencode-nix,
     }:
     let
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
 
-      # tgt pins tdlib 1.8.29, whose CMakeLists requires cmake <3.5, but
-      # nixos-26.05 ships cmake 4.x which dropped that. Inject the
-      # compatibility flag into tgt's tdlib so it still configures.
+      # tgt pins tdlib 1.8.29, whose CMakeLists requires cmake <3.5,
+      # but nixos-26.05 ships cmake 4.x which dropped that.
       tgtFixed = tgt.packages.x86_64-linux.default.overrideAttrs (
         old:
         let
           tdlibFixed =
             (builtins.head (builtins.filter (d: d.pname or "" == "tdlib") old.buildInputs)).overrideAttrs
               (o: {
-                cmakeFlags = (o.cmakeFlags or [ ]) ++ [ "-DCMAKE_POLICY_VERSION_MINIMUM=3.5" ];
+                cmakeFlags = (o.cmakeFlags or [ ]) ++ [
+                  "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"
+                ];
               });
+
           fix = d: if d.pname or "" == "tdlib" then tdlibFixed else d;
         in
         {
@@ -81,8 +99,10 @@
             src = old.src;
             hash = "sha256-lWaRWXQ5V2LQTqJ+ymfNGeCZz+QyZLgLkOh5BqDWDZQ=";
           };
+
           nativeBuildInputs = map fix old.nativeBuildInputs;
           buildInputs = map fix old.buildInputs;
+
           env = (old.env or { }) // {
             RUSTFLAGS = "-C link-arg=-Wl,-rpath,${tdlibFixed}/lib -L ${pkgs.openssl}/lib";
             LOCAL_TDLIB_PATH = "${tdlibFixed}/lib";
@@ -90,11 +110,7 @@
         }
       );
 
-      # xdg-desktop-portal-wlr 0.8.2 (nixos-26.05) primes only one screencast
-      # frame and stalls on wlroots <= 0.18 compositors that expose
-      # zwlr_screencopy_manager_v1 (mango), so Electron screen share
-      # (Vesktop/Discord) shows a frozen black frame. 0.8.5 drives the
-      # PipeWire graph from the screencopy backend, fixing delivery.
+      # xdg-desktop-portal-wlr 0.8.2 workaround for mango screencasting.
       portalWlrOverlay = final: prev: {
         xdg-desktop-portal-wlr = prev.xdg-desktop-portal-wlr.overrideAttrs (old: {
           version = "0.8.5";
@@ -110,27 +126,41 @@
     {
       nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
+
         specialArgs = {
           inherit
             self
             dotfiles
             fetch-src
             tgtFixed
+            timer
+            opencode-nix
             ;
         };
+
         modules = [
           agenix.nixosModules.default
           mango.nixosModules.mango
+          bootvine.nixosModules.default
           ./configuration.nix
-          ({ ... }: { nixpkgs.overlays = [ portalWlrOverlay ]; })
+          ({ ... }: {
+            nixpkgs.overlays = [
+              opencode-nix.overlays.default
+              portalWlrOverlay
+            ];
+          })
         ];
       };
 
       # ThinkPad T480 — lean host, no mango/agenix for now.
       nixosConfigurations.t480 = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
-        specialArgs = { inherit self dotfiles fetch-src; };
-        modules = [ ./t480.nix ];
+        specialArgs = {
+          inherit self dotfiles fetch-src;
+        };
+        modules = [
+          ./t480.nix
+        ];
       };
     };
 }
