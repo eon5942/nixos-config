@@ -108,6 +108,24 @@
         "type": "github"
       }
     },
+    "flake-parts_2": {
+      "inputs": {
+        "nixpkgs-lib": "nixpkgs-lib_2"
+      },
+      "locked": {
+        "lastModified": 1785627969,
+        "narHash": "sha256-4dtXQk/NMePegK/nWp5NSeuZKLATItOq61lpEvmXqGw=",
+        "owner": "hercules-ci",
+        "repo": "flake-parts",
+        "rev": "427bf4bd9435fdf21321c8cc628c24efc14c0f7a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hercules-ci",
+        "repo": "flake-parts",
+        "type": "github"
+      }
+    },
     "flake-utils": {
       "inputs": {
         "systems": [
@@ -150,6 +168,24 @@
         "owner": "mangowm",
         "repo": "mango",
         "type": "github"
+      }
+    },
+    "mocktail": {
+      "inputs": {
+        "flake-parts": "flake-parts_2",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794977597,
+        "narHash": "sha256-ZGLSwOTt3Y2SUHAsCLmdBO8TXShyRBwfAOVxAAJoqdM=",
+        "path": "/home/eon/mocktail",
+        "type": "path"
+      },
+      "original": {
+        "path": "/home/eon/mocktail",
+        "type": "path"
       }
     },
     "mpv": {
@@ -199,7 +235,22 @@
         "type": "github"
       }
     },
-    "opencode": {
+    "nixpkgs-lib_2": {
+      "locked": {
+        "lastModified": 1785031560,
+        "narHash": "sha256-OmshNvn2vupOFpYinLUu+1Dnpu4n7Q5N3ggGVNHpkUI=",
+        "owner": "nix-community",
+        "repo": "nixpkgs.lib",
+        "rev": "0e79af5e3d4dcfcd676ab5ba3f95d2e3352e078c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "nixpkgs.lib",
+        "type": "github"
+      }
+    },
+    "opencode-nix": {
       "inputs": {
         "nixpkgs": [
           "nixpkgs"
@@ -226,9 +277,10 @@
         "dotfiles": "dotfiles",
         "fetch-src": "fetch-src",
         "mango": "mango",
+        "mocktail": "mocktail",
         "mpv": "mpv",
         "nixpkgs": "nixpkgs",
-        "opencode": "opencode",
+        "opencode-nix": "opencode-nix",
         "tgt": "tgt",
         "timer": "timer"
       }

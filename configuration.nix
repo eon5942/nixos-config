@@ -7,6 +7,8 @@
   fetch-src,
   tgtFixed,
   timer,
+  mocktail,
+  opencode-nix,
   ...
 }:
 
@@ -120,32 +122,13 @@ let
       <path d="M346.019 412.535L98.7423 346.277L165 99L412.277 165.258L346.019 412.535ZM230.378 212L211.743 281.547L281.289 300.182L299.924 230.635L230.378 212Z" fill="white"/>
     </svg>
   '';
-  mocktailPackage = pkgs.stdenv.mkDerivation {
-    pname = "mocktail";
-    version = "1.0.4";
-    src = pkgs.fetchurl {
-      url = "https://github.com/komaruworld/mocktail/releases/download/1.0.4/Mocktail-1.0.4-x86_64.AppImage";
-      sha256 = "1zjfnmn6s641dqz2avqjywxyq85yi2gn1d8b5xnl76w000xckw87";
-    };
-    dontUnpack = true;
-    dontFixup = true;
-    nativeBuildInputs = [ pkgs.makeWrapper ];
-    installPhase = ''
-      runHook preInstall
-      install -Dm755 $src $out/libexec/mocktail.AppImage
-      makeWrapper $out/libexec/mocktail.AppImage $out/bin/mocktail \
-        --add-flags "--appimage-extract-and-run"
+  mocktailPackage = pkgs.symlinkJoin {
+    name = "mocktail";
+    paths = [ mocktail.packages.x86_64-linux.default ];
+    postBuild = ''
       install -Dm644 ${mocktailDesktopFile} $out/share/applications/space.bigrat.mocktail.desktop
       install -Dm644 ${mocktailIconFile} $out/share/icons/hicolor/scalable/apps/space.bigrat.mocktail.svg
-      runHook postInstall
     '';
-    meta = with pkgs.lib; {
-      description = "Roblox Player for Linux";
-      homepage = "https://github.com/komaruworld/mocktail";
-      license = licenses.unfree;
-      mainProgram = "mocktail";
-      platforms = [ "x86_64-linux" ];
-    };
   };
 
   # Steam wrapped to always run on the NVIDIA dGPU (same env as `nvidia-offload`).

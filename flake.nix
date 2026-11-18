@@ -59,6 +59,12 @@
       url = "github:eon5942/timer";
       flake = false;
     };
+
+    # mocktail: Roblox compatibility runtime, built from source.
+    mocktail = {
+      url = "path:/home/eon/mocktail";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -74,6 +80,7 @@
       bootvine,
       timer,
       opencode-nix,
+      mocktail,
     }:
     let
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
@@ -135,6 +142,7 @@
             tgtFixed
             timer
             opencode-nix
+            mocktail
             ;
         };
 
