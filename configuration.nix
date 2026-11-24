@@ -408,6 +408,8 @@ in
     # Bluetooth GUI manager (GTK, pairs with the bluez backend already enabled).
     blueman
     qbittorrent
+    # tremc: curses TUI for the transmission daemon (transmission-remote)
+    tremc
     chres
     screenshot
     powermenu
