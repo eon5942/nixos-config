@@ -310,6 +310,7 @@ in
     ani-cli
     mpv
     fzf
+    ffmpeg
     rpcs3AppImage
     mocktailPackage
     davinci-resolve
@@ -408,11 +409,16 @@ in
     ))
     swaylock
     pavucontrol
+    # EasyEffects: virtual surround / HRTF spatializer + EQ for IEMs (PipeWire)
+    easyeffects
     # Bluetooth GUI manager (GTK, pairs with the bluez backend already enabled).
     blueman
-    qbittorrent
+    # Transmission GTK client (GUI frontend for the transmission daemon below)
+    transmission_4-gtk
     # tremc: curses TUI for the transmission daemon (transmission-remote)
     tremc
+    # Flipper Zero updater (qFlipper GUI + qFlipper-cli)
+    qFlipper
     chres
     screenshot
     powermenu
@@ -448,6 +454,12 @@ in
   # Flatpak: sandboxed apps (Flathub) alongside the Nix store.
   services.flatpak.enable = true;
 
+  # USB drive mounting: udisks2 runs the mount daemon (mounts to /run/media/$USER
+  # via `udisksctl mount`), and gvfs exposes those mounts to Dolphin and other
+  # file managers so plugged-in drives just show up.
+  services.udisks2.enable = true;
+  services.gvfs.enable = true;
+
   # Lets dynamically-linked binaries from outside nixpkgs (e.g. Mason-installed
   # LSP servers like lua-language-server, rust-analyzer, clangd) find the Linux
   # dynamic loader at /lib64/ld-linux-x86-64.so.2 and actually run on NixOS.
@@ -462,11 +474,25 @@ in
   # the rice, so nixos-rebuild is identical for both states.
   programs.mango.enable = true;
 
+  # KDE Connect: phone <-> desktop bridge. System-managed here (not the ad-hoc
+  # `nix profile` install) so kdeconnectd runs as a proper systemd user service.
+  programs.kdeconnect.enable = true;
+
   # Fallback so mango can start even before the dotfiles are deployed: install
   # the package's default config to /etc/mango/config.conf. mango only reads it
   # when ~/.config/mango/config.conf (the dotfiles rice) is absent.
   environment.etc."mango/config.conf".source =
     "${config.programs.mango.package}/etc/mango/config.conf";
+
+  # Night light (gammastep) is driven by systemd user timers in
+  # ~/.config/systemd/user/gammastep-{night,day}.{timer,service} instead of this
+  # module: the daemon only supports a single solar/sunset schedule, but the
+  # schedule is per-weekday (21:00 Sun-Thu, 23:00 Fri-Sat, off at 07:00).
+  services.redshift.enable = false;
+  location = {
+    latitude = 34.05;
+    longitude = -118.24;
+  };
 
   # WayDroid: Linux-native Android container — the Linux stand-in for MuMu Player
   # (which is Windows/macOS-only and has no Linux build). The NixOS module pulls
@@ -497,11 +523,21 @@ in
     ip saddr 192.168.1.0/24 meta l4proto udp accept
   '';
 
+  # KDE Connect pairs over TCP/UDP 1714-1764. Discovery (UDP) is already
+  # accepted above, but the pairing handshake runs over TCP and is dropped by
+  # the stateful firewall, which is why pairing starts then silently stops.
+  networking.firewall.allowedTCPPortRanges = [ { from = 1714; to = 1764; } ];
+  networking.firewall.allowedUDPPortRanges = [ { from = 1714; to = 1764; } ];
+
   # libvirt + virt-manager: GUI frontend for QEMU/KVM. libvirtd is the management
   # daemon; virt-manager connects to qemu:///system over it. The `eon` user is
   # added to the `libvirtd` group so it can manage VMs without doas.
   virtualisation.libvirtd.enable = true;
   programs.virt-manager.enable = true;
+
+  # Flipper Zero udev rules (serial + DFU + uaccess) from the qFlipper package,
+  # so the DFU device node is group-accessible for `eon` when flashing firmware.
+  services.udev.packages = [ pkgs.qFlipper ];
 
   # Docker for containers/distrobox — the clean way to run prebuilt Linux binaries
   # (e.g. TheChoicerVoicer, which needs a glibc newer than 26.05 ships) on NixOS.
@@ -563,6 +599,37 @@ in
     style = "adwaita-dark";
   };
 
+  # Transmission BitTorrent daemon (replaces qbittorrent). Runs as `eon` so it
+  # reads/writes ~/torrents (download dir) and ~/Downloads/torrent (watch dir)
+  # directly, with no group/ownership juggling. New .torrent files dropped in
+  # ~/Downloads/torrent are added automatically (watch-dir); the originals are
+  # kept (read-only bind) rather than deleted/renamed. RPC (web UI on
+  # localhost:9091 + transmission-remote) is whitelisted to 127.0.0.1 with auth
+  # off, since the box is single-user.
+  services.transmission = {
+    enable = true;
+    user = "eon";
+    group = "users";
+    home = "/home/eon/.transmission";
+    openPeerPorts = true;
+    settings = {
+      download-dir = "/home/eon/torrents";
+      incomplete-dir-enabled = false;
+      watch-dir = "/home/eon/Downloads/torrent";
+      watch-dir-enabled = true;
+      rpc-bind-address = "127.0.0.1";
+      rpc-authentication-required = false;
+    };
+  };
+
+  # transmission runs sandboxed (RootDirectory=) with its config dir bound from
+  # the host, and that bind path must exist before the service starts. The
+  # module only auto-creates dirs under its default /var/lib/transmission home,
+  # so with a custom home we create the settings dir ourselves.
+  systemd.tmpfiles.rules = [
+    "d /home/eon/.transmission/.config/transmission-daemon 0700 eon users -"
+  ];
+
   imports = [
     # Include the results of the hardware scan.
     ./hardware-configuration.nix
@@ -605,6 +672,13 @@ in
   # Use the default (stable) kernel. `linuxPackages_latest` (Linux 7.x) is too
   # new for the proprietary NVIDIA driver, which fails to compile against it.
   boot.kernelPackages = pkgs.linuxPackages;
+
+  # zram swap (compressed swap in RAM). The box ships no swap partition, so a
+  # heavy parallel build (e.g. orca-slicer compiles from source, 16 jobs)
+  # exhausts the 31GB RAM and the OOM killer takes the whole machine down. zram
+  # gives that build headroom without carving a btrfs swapfile (which needs
+  # NOCOW + `chattr +C` and a compress= mount caveat).
+  zramSwap.enable = true;
 
   # Force the legacy HDA driver instead of SOF for the onboard audio. The SOF
   # path (skl_hda_dsp_generic) detects the headphone jack but never flips the
@@ -806,6 +880,7 @@ in
       "wheel"
       "libvirtd"
       "docker"
+      "dialout"
     ];
     hashedPasswordFile = config.age.secrets."eon-password".path;
     shell = pkgs.fish;
@@ -842,7 +917,6 @@ in
       "1password-cli" # _1password-cli
       "mocktail" # Roblox client (local derivation)
       "davinci-resolve" # video editor (Blackmagic, free edition)
-      "bambu-studio" # Bambu Lab slicer (unfree EULA)
     ]
     # ollama-cuda pulls the CUDA toolkit (cudart, cublas, ...), all of which
     # are `nvidiaCuda`/`nvidiaCudaRedist` ("CUDA EULA"). Match by license so we
