@@ -307,6 +307,9 @@ in
     # Proton Mail desktop app (official Electron client for Mail + Calendar)
     protonmail-desktop
     vlc
+    ani-cli
+    mpv
+    fzf
     rpcs3AppImage
     mocktailPackage
     davinci-resolve
