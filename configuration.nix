@@ -451,9 +451,6 @@ in
   # then friends join your tailnet and reach your RPCS3 server at the 100.x IP.
   services.tailscale.enable = true;
 
-  # Flatpak: sandboxed apps (Flathub) alongside the Nix store.
-  services.flatpak.enable = true;
-
   # USB drive mounting: udisks2 runs the mount daemon (mounts to /run/media/$USER
   # via `udisksctl mount`), and gvfs exposes those mounts to Dolphin and other
   # file managers so plugged-in drives just show up.
@@ -494,24 +491,9 @@ in
     longitude = -118.24;
   };
 
-  # WayDroid: Linux-native Android container — the Linux stand-in for MuMu Player
-  # (which is Windows/macOS-only and has no Linux build). The NixOS module pulls
-  # the `waydroid` package from the pinned nixpkgs and drives the in-kernel binder
-  # (ANDROID_BINDER_IPC / ANDROID_BINDERFS / ANDROID_BINDER_DEVICES, already
-  # built-in in the NixOS kernel), so no out-of-tree kernel module is needed.
-  #
-  # Networking must use nftables: the nixos-26.05 kernel has dropped the legacy
-  # iptables tables (no ip_tables/iptable_filter/iptable_nat/iptable_mangle
-  # modules), so the default iptables-backed waydroid-net.sh fails with "Table
-  # does not exist". Enabling nftables makes the waydroid module build/use
-  # pkgs.waydroid-nftables (LXC_USE_NFT=1) and switches the system firewall to the
-  # working nftables backend too.
-  #
-  # After switch, initialise the Android image once with:
-  #   waydroid init -s GAPPS
-  # The ~1GB Android system/vendor images are fetched from WayDroid's mirrors at
-  # runtime, not via nixpkgs, so they aren't part of flake.lock.
-  virtualisation.waydroid.enable = true;
+  # The nixos-26.05 kernel dropped the legacy iptables tables, so the system
+  # firewall (and its extraInputRules below, written in nft syntax) needs the
+  # nftables backend enabled.
   networking.nftables.enable = true;
 
   # Device discovery (SSDP/mDNS, e.g. the Bambu printer seen by OrcaSlicer) is
