@@ -423,44 +423,6 @@ in
     screenshot
     powermenu
     monitor-layout
-
-    # Previously ad-hoc `nix profile install` packages, now declared globally.
-    # (bluez, ffmpeg, fzf, mpv, tmux, opencode-nix, and timer were already
-    # declared above or via a service/flake input.)
-    alsa-lib
-    bluetui
-    cmake
-    gdb
-    gh
-    gnome-keyring
-    gnumake
-    kdePackages.kdeconnect-kde
-    # Display/GL runtime libs for dynamically-linked prebuilt binaries (AniCraft).
-    libx11
-    libxcb
-    libxcursor
-    libxrandr
-    libxi
-    libxrender
-    libxfixes
-    libxext
-    libxinerama
-    libxxf86vm
-    libdrm
-    libglvnd
-    libxkbcommon
-    mesa
-    wayland
-    love
-    lua-language-server
-    mono
-    openssl
-    pkg-config
-    proton-vpn
-    riseup-vpn
-    rustup
-    unityhub
-    yt-dlp
   ];
 
   # Iosevka Nerd Font (matches the kitty font from your dotfiles)
@@ -937,8 +899,6 @@ in
       "1password-cli" # _1password-cli
       "mocktail" # Roblox client (local derivation)
       "davinci-resolve" # video editor (Blackmagic, free edition)
-      "unityhub" # Unity editor launcher (Unity Technologies, unfree)
-      "corefonts" # MS core fonts, pulled in by unityhub
     ]
     # ollama-cuda pulls the CUDA toolkit (cudart, cublas, ...), all of which
     # are `nvidiaCuda`/`nvidiaCudaRedist` ("CUDA EULA"). Match by license so we

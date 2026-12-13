@@ -22,8 +22,10 @@
       flake = false;
     };
 
+    # Pinned to the commit before the 58fc2b3 flake update, whose mango+scenefx
+    # bump regressed Xwayland fullscreen scaling (blank region + offset input).
     mango = {
-      url = "github:mangowm/mango";
+      url = "github:mangowm/mango/6e56166c8dcb7ea57a5c84486ca5579afc2bd7d2";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -129,6 +131,21 @@
           };
         });
       };
+
+      # Pin wlroots to 0.20.0: the 58fc2b3 nixpkgs bump took it to 0.20.2, which
+      # regressed Xwayland fullscreen scaling (same symptom as the mango bump).
+      wlrootsOverlay = final: prev: {
+        wlroots_0_20 = prev.wlroots_0_20.overrideAttrs (old: {
+          version = "0.20.0";
+          src = prev.fetchFromGitLab {
+            domain = "gitlab.freedesktop.org";
+            owner = "wlroots";
+            repo = "wlroots";
+            rev = "0.20.0";
+            hash = "sha256-4tAkkW7TvQEeBY54AHZVRp6MYk/DOKKNphCwh3k7iHs=";
+          };
+        });
+      };
     in
     {
       nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
@@ -155,6 +172,7 @@
             nixpkgs.overlays = [
               opencode-nix.overlays.default
               portalWlrOverlay
+              wlrootsOverlay
             ];
           })
         ];
