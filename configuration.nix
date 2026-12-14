@@ -288,6 +288,7 @@ in
 {
 
   environment.systemPackages = with pkgs; [
+    mpv
     ayugram-desktop
     opencode-nix.packages.x86_64-linux.default
     tgtFixed
@@ -508,8 +509,18 @@ in
   # KDE Connect pairs over TCP/UDP 1714-1764. Discovery (UDP) is already
   # accepted above, but the pairing handshake runs over TCP and is dropped by
   # the stateful firewall, which is why pairing starts then silently stops.
-  networking.firewall.allowedTCPPortRanges = [ { from = 1714; to = 1764; } ];
-  networking.firewall.allowedUDPPortRanges = [ { from = 1714; to = 1764; } ];
+  networking.firewall.allowedTCPPortRanges = [
+    {
+      from = 1714;
+      to = 1764;
+    }
+  ];
+  networking.firewall.allowedUDPPortRanges = [
+    {
+      from = 1714;
+      to = 1764;
+    }
+  ];
 
   # libvirt + virt-manager: GUI frontend for QEMU/KVM. libvirtd is the management
   # daemon; virt-manager connects to qemu:///system over it. The `eon` user is
